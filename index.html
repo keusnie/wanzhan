@@ -1,0 +1,992 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025北京汽车技师学院新生报道系统</title>
+    
+    <!-- 外部库 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    
+    <!-- 字体与图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-gradient-start: #ff9a9e; --bg-gradient-end: #fad0c4;
+            --card-bg-color: rgba(255, 255, 255, 0.65); --text-color: #4A4A4A;
+            --heading-color: #333; --muted-text-color: #888;
+            --primary-color: #ff6b6b; --primary-hover-color: #ff4757;
+            --success-color: #1dd1a1; --danger-color: #ff6b81;
+            --border-color: rgba(200, 210, 230, 0.5); --shadow-color: rgba(100, 100, 100, 0.15);
+            --card-backdrop-blur: 15px;
+        }
+        [data-theme="dark"] {
+            --bg-gradient-start: #2c3e50; --bg-gradient-end: #34495e;
+            --card-bg-color: rgba(44, 62, 80, 0.7); --text-color: #ecf0f1;
+            --heading-color: #ffffff; --muted-text-color: #bdc3c7;
+            --primary-color: #e74c3c; --primary-hover-color: #c0392b;
+            --border-color: rgba(255, 255, 255, 0.1); --shadow-color: rgba(0, 0, 0, 0.3);
+            --card-backdrop-blur: 20px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', 'Microsoft YaHei', sans-serif; }
+        body { background-image: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%); background-attachment: fixed; min-height: 100vh; padding: 2rem 1rem; display: flex; flex-direction: column; align-items: center; transition: background-image 0.5s, color 0.3s; color: var(--text-color); }
+        .container { width: 100%; max-width: 1200px; margin: 0 auto; }
+        header, .view-toggle-wrapper { display: none; }
+        body.admin-view header, body.admin-view .view-toggle-wrapper { display: block; text-align: center; }
+        body.admin-view header { margin-bottom: 2rem; color: white; animation: fadeInDown 0.5s; }
+        body.admin-view .view-toggle-wrapper { animation: fadeInDown 0.5s 0.2s backwards; }
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        body.admin-view header h1 { font-size: 2.5rem; font-weight: 700; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        body.admin-view header .description { font-size: 1.1rem; opacity: 0.9; }
+        .view-toggle-wrapper { position: relative; display: flex; justify-content: center; margin-bottom: 2rem; background: var(--card-bg-color); border-radius: 50px; padding: 0.4rem; box-shadow: 0 4px 15px var(--shadow-color); backdrop-filter: blur(var(--card-backdrop-blur)); border: 1px solid var(--border-color); }
+        .view-toggle { display: flex; position: relative; }
+        .view-toggle button { padding: 0.8rem 1.5rem; border: none; background: none; cursor: pointer; font-weight: 600; color: var(--muted-text-color); border-radius: 50px; transition: color 0.3s ease; position: relative; z-index: 2; white-space: nowrap; }
+        .view-toggle button.active { color: white; }
+        .view-toggle .slider { position: absolute; top: 0; left: 0; height: 100%; background: var(--primary-color); border-radius: 50px; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); z-index: 1; }
+        .card { background: var(--card-bg-color); border-radius: 20px; box-shadow: 0 8px 32px 0 var(--shadow-color); backdrop-filter: blur(var(--card-backdrop-blur)); border: 1px solid var(--border-color); padding: 2.5rem; margin-bottom: 2rem; display: none; animation: fadeIn 0.5s ease-in-out; }
+        .card.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .card h2 { font-size: 1.8rem; color: var(--heading-color); margin-bottom: 0.5rem; }
+        .card > p { color: var(--muted-text-color); margin-bottom: 2rem; }
+        #studentView { display: block; }
+        body.admin-view #studentView { display: none; }
+        
+        /* 成功页面样式 */
+        #successView { 
+            display: none; 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end)); 
+            color: var(--text-color); 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            padding: 2rem; 
+            text-align: center; 
+            z-index: 3000; 
+            animation: fadeIn 0.5s; 
+        }
+        #successView .success-card { 
+            background: var(--card-bg-color); 
+            backdrop-filter: blur(20px); 
+            padding: 2rem; 
+            border-radius: 20px; 
+            width: 100%; 
+            max-width: 500px; 
+            box-shadow: 0 8px 32px 0 rgba(0,0,0,0.2); 
+            border: 1px solid var(--border-color);
+        }
+        #successView .student-info {
+            text-align: center;
+        }
+        #successView .student-id {
+            font-size: 32px;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin: 20px 0;
+            padding: 20px;
+            background: color-mix(in srgb, var(--card-bg-color) 90%, transparent);
+            border-radius: 10px;
+            border: 2px dashed var(--primary-color);
+        }
+        #successView .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+        #successView .info-item {
+            text-align: left;
+            padding: 15px;
+            background: color-mix(in srgb, var(--card-bg-color) 90%, transparent);
+            border-radius: 10px;
+        }
+        #successView .info-label {
+            font-weight: bold;
+            color: var(--muted-text-color);
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+        #successView .info-value {
+            font-weight: 600;
+            color: var(--heading-color);
+            font-size: 1.1rem;
+        }
+        #successView .success-message {
+            background: color-mix(in srgb, var(--success-color) 20%, transparent);
+            color: var(--success-color);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .form-group { margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--text-color); }
+        input[type="text"], input[type="password"], input[type="file"], input[type="url"], input[type="search"] { width: 100%; padding: 1rem; border: 1px solid var(--border-color); border-radius: 10px; font-size: 1rem; background-color: transparent; color: var(--text-color); transition: all 0.3s; }
+        input:focus { border-color: var(--primary-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 20%, transparent); outline: none; }
+        button { background: var(--primary-color); color: white; border: none; padding: 1rem 1.5rem; border-radius: 10px; cursor: pointer; font-size: 1rem; font-weight: 600; transition: all 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+        button:hover { background: var(--primary-hover-color); transform: translateY(-2px); box-shadow: 0 4px 10px color-mix(in srgb, var(--primary-hover-color) 40%, transparent); }
+        button:disabled { background-color: var(--muted-text-color); cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-full { width: 100%; } .btn-success { background-color: var(--success-color); } .btn-success:hover { background-color: color-mix(in srgb, var(--success-color) 90%, black); } .btn-danger { background-color: var(--danger-color); } .btn-danger:hover { background-color: color-mix(in srgb, var(--danger-color) 90%, black); } .btn-secondary { background-color: #95a5a6; } .btn-secondary:hover { background-color: #7f8c8d; }
+        .theme-switcher { position: fixed; top: 20px; right: 20px; z-index: 1000; }
+        .theme-switcher button { background: var(--card-bg-color); color: var(--heading-color); border: 1px solid var(--border-color); width: 50px; height: 50px; border-radius: 50%; font-size: 1.2rem; box-shadow: 0 4px 10px var(--shadow-color); backdrop-filter: blur(var(--card-backdrop-blur)); }
+        .admin-entry { text-align: right; margin-top: 1rem; padding-right: 0.5rem; }
+        .admin-entry a { color: var(--muted-text-color); cursor: pointer; font-size: 0.9rem; text-decoration: none; }
+        .admin-entry a:hover { color: var(--primary-color); }
+        body.admin-view .admin-entry { display: none; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 2000; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal { background: var(--card-bg-color); padding: 2.5rem; border-radius: 20px; width: 90%; max-width: 500px; text-align: center; transform: scale(0.9); transition: transform 0.3s ease; border: 1px solid var(--border-color); }
+        .modal-overlay.active .modal { transform: scale(1); }
+        .modal h3 { font-size: 1.5rem; margin-bottom: 1rem; color: var(--heading-color); } .modal p { color: var(--text-color); margin-bottom: 2rem; } .modal-buttons { display: flex; justify-content: center; gap: 1rem; }
+        #adminLoginModal .form-group { text-align: left; }
+        .loader { width: 25px; height: 25px; border: 3px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        button .loader-wrapper { display: flex; align-items: center; justify-content: center; }
+        .admin-controls { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; } .admin-controls button { flex: 1; min-width: 150px; } .admin-search { position: relative; margin-bottom: 2rem; } .admin-search input { padding-left: 2.5rem; } .admin-search .fa-search { position: absolute; top: 50%; left: 1rem; transform: translateY(-50%); color: var(--muted-text-color); } .table-container { max-height: 400px; overflow-y: auto; } table { width: 100%; border-collapse: collapse; margin-top: 1rem; } th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border-color); } th { font-weight: 600; color: var(--heading-color); font-size: 0.9rem; text-transform: uppercase; } tr { transition: background-color 0.2s; } tbody tr:hover { background-color: color-mix(in srgb, var(--primary-color) 5%, transparent); } .status-badge { display: inline-block; padding: 0.3rem 0.8rem; border-radius: 50px; font-size: 0.8rem; font-weight: 600; } .status-present { background: color-mix(in srgb, var(--success-color) 20%, transparent); color: var(--success-color); } .status-absent { background: color-mix(in srgb, var(--danger-color) 20%, transparent); color: var(--danger-color); } .instructions { background: var(--card-bg-color); padding: 1.5rem; border-radius: 10px; margin: 2rem 0; } .instructions h3 { margin-bottom: 1rem; color: var(--heading-color); } .instructions ol { margin-left: 1.5rem; color: var(--text-color); } .instructions li { margin-bottom: 0.5rem; } .file-upload { text-align: center; background: var(--card-bg-color); padding: 2rem; border-radius: 10px; border: 2px dashed var(--border-color); margin-bottom: 1.5rem; transition: border-color 0.3s, background-color 0.3s; } .file-upload.dragover { border-color: var(--primary-color); background-color: color-mix(in srgb, var(--primary-color) 10%, transparent); } .file-upload input[type="file"] { display: none; } .file-upload label { cursor: pointer; font-weight: 500; color: var(--primary-color); } .qrcode-container { text-align: center; margin: 2rem 0; padding: 1.5rem; background: white; border-radius: 10px; display: inline-block; } #qrcode canvas { border-radius: 5px; } .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; } .stat-card { background: var(--card-bg-color); padding: 1.5rem; border-radius: 15px; text-align: center; } .stat-card .chart { position: relative; width: 120px; height: 120px; margin: 0 auto 1rem; } .stat-card svg { width: 100%; height: 100%; transform: rotate(-90deg); } .stat-card circle { fill: none; stroke-width: 10; } .stat-card .bg-circle { stroke: var(--border-color); } .stat-card .progress-circle { stroke: var(--primary-color); stroke-linecap: round; transition: stroke-dashoffset 0.5s ease-out; } .stat-card .chart-percent { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.8rem; font-weight: 700; color: var(--heading-color); } .stat-card .stat-title { font-weight: 500; color: var(--muted-text-color); } .stat-card .stat-value { font-size: 1.5rem; font-weight: 600; color: var(--heading-color); }
+        
+        @media (max-width: 768px) { 
+            body { padding: 1rem; } 
+            header h1 { font-size: 2rem; } 
+            .view-toggle button { padding: 0.6rem 1rem; font-size: 0.9rem; } 
+            .card { padding: 1.5rem; } 
+            .admin-controls { flex-direction: column; }
+            #successView .info-grid { grid-template-columns: 1fr; }
+            #successView .student-id { font-size: 24px; padding: 15px; }
+            /* 适配小屏幕表格横向滚动 */
+            .table-container { overflow-x: auto; }
+            table { min-width: 640px; }
+        }
+    </style>
+</head>
+<body data-theme="light">
+
+    <div class="theme-switcher">
+        <button id="themeToggleBtn"><i class="fas fa-moon"></i></button>
+    </div>
+
+    <div class="container" id="mainContainer">
+        <header>
+            <h1>智慧校园：新生签到系统</h1>
+            <p class="description">高效、直观、现代化的学生返校签到解决方案</p>
+        </header>
+        
+        <div class="view-toggle-wrapper">
+            <div class="view-toggle">
+                <span class="slider"></span>
+                <button id="dataViewBtn" class="active"><i class="fas fa-database"></i> 学生数据</button>
+                <button id="adminViewBtn"><i class="fas fa-chart-pie"></i> 管理面板</button>
+                <button id="qrcodeViewBtn"><i class="fas fa-qrcode"></i> 二维码生成</button>
+                <button id="adminManageBtn"><i class="fas fa-users-cog"></i> 管理员管理</button>
+            </div>
+        </div>
+        
+        <div id="studentView" class="card">
+            <h2 style="text-align: center;"><i class="fas fa-user-check"></i> 北京汽车技师学院欢迎您</h2>
+            <p style="text-align: center;">请输入您的信息进行身份验证</p>
+            <div class="form-group"><label for="name">姓名</label><input type="text" id="name" placeholder="请输入您的姓名"></div>
+            <div class="form-group"><label for="idCard">身份证号</label><input type="text" id="idCard" placeholder="请输入您的身份证号码"></div>
+            <button id="verifyBtn" class="btn-full"><i class="fas fa-check-circle"></i> 立即验证并签到</button>
+            <div class="admin-entry"><a id="adminLoginLink">管理员入口 <i class="fas fa-user-shield"></i></a></div>
+        </div>
+
+        <div id="dataView" class="card">
+            <h2><i class="fas fa-file-excel"></i> 学生数据导入</h2><p>请按照说明准备并导入包含学生信息的Excel文件</p>
+            <div class="instructions"><h3><i class="fas fa-info-circle"></i> 使用说明</h3><ol><li>准备Excel文件，首行标题需包含：<strong>姓名</strong>, <strong>身份证号</strong>, <strong>报名号</strong>, <strong>专业</strong>, <strong>班号</strong></li><li>点击下方区域或拖拽文件上传</li></ol></div>
+            <div class="file-upload" id="dropZoneStudent">
+                <input type="file" id="excelFile" accept=".xlsx, .xls">
+                <label for="excelFile"><i class="fas fa-cloud-upload-alt"></i> 点击或拖拽学生Excel文件</label>
+            </div>
+            <button id="parseBtn" class="btn-full"><i class="fas fa-cogs"></i> 解析Excel数据</button>
+            <div class="loader" id="parserLoader" style="margin:1rem auto; display:none;"></div>
+            <button id="saveDataBtn" class="btn-full btn-success" style="display: none; margin-top: 1rem;"><i class="fas fa-save"></i> 保存学生数据</button>
+            <div class="table-container" style="margin-top: 2rem;"><h3>数据预览（前5行）</h3><table id="previewTable"><thead><tr><th>姓名</th><th>身份证号</th><th>报名号</th><th>专业</th><th>班号</th></tr></thead><tbody id="previewBody"><tr><td colspan="5" style="text-align: center;">暂无数据</td></tr></tbody></table></div>
+        </div>
+        
+        <div id="adminView" class="card">
+            <h2><i class="fas fa-chalkboard-teacher"></i> 签到管理面板</h2><p>实时监控签到进度，管理学生数据</p>
+            <div class="admin-controls">
+                <button id="refreshBtn"><i class="fas fa-sync-alt"></i> 刷新数据</button>
+                <button id="exportBtn" class="btn-success"><i class="fas fa-download"></i> 导出签到记录</button>
+                <button id="clearDataBtn" class="btn-danger"><i class="fas fa-trash"></i> 清空所有数据</button>
+                <button id="logoutBtn" class="btn-secondary"><i class="fas fa-sign-out-alt"></i> 退出登录</button>
+            </div>
+            <div class="stats-grid"><div class="stat-card"><div class="stat-title">应到人数</div><div class="stat-value" id="totalStudents">0</div></div><div class="stat-card"><div class="stat-title">已签到</div><div class="stat-value" id="presentStudents">0</div></div><div class="stat-card"><div class="stat-title">未签到</div><div class="stat-value" id="absentStudents">0</div></div><div class="stat-card"><div class="chart"><div class="chart-percent" id="attendanceRatePercent">0%</div><svg viewBox="0 0 100 100"><circle class="bg-circle" cx="50" cy="50" r="45"></circle><circle id="attendanceRateCircle" class="progress-circle" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></circle></svg></div><div class="stat-title">签到率</div></div></div>
+            <h3>学生签到列表</h3><div class="admin-search"><i class="fas fa-search"></i><input type="search" id="searchInput" placeholder="按姓名、身份证号或报名号搜索..."></div>
+            <div class="table-container"><table><thead><tr><th>姓名</th><th>身份证号</th><th>报名号</th><th>专业</th><th>班号</th><th>签到时间</th><th>状态</th></tr></thead><tbody id="attendanceList"></tbody></table></div>
+        </div>
+        
+        <div id="qrcodeView" class="card">
+            <h2><i class="fas fa-qrcode"></i> 签到页面二维码生成</h2><p>为学生生成签到页面的访问二维码，方便扫码进入</p>
+            <div class="instructions"><h3><i class="fas fa-cogs"></i> 使用说明</h3><ol><li>将本HTML文件部署到可公开访问的服务器（如GitHub Pages）。</li><li>将页面的公开URL地址粘贴到下方输入框。</li><li>点击生成，即可获得可供学生扫描的二维码。</li></ol></div>
+            <div class="form-group"><label for="pageUrl">签到页面URL地址</label><input type="url" id="pageUrl" placeholder="https://your-username.github.io/check-in/index.html"></div>
+            <button id="generateQrBtn" class="btn-full"><i class="fas fa-barcode"></i> 生成二维码</button>
+            <div id="qrcodeResult" style="text-align: center; margin-top: 2rem; display: none;"><div class="qrcode-container"><div id="qrcode"></div></div><p style="margin-top: 1rem; color: var(--muted-text-color);">右键或长按图片即可保存</p><button id="downloadQrBtn" style="margin-top: 1rem;"><i class="fas fa-download"></i> 下载二维码PNG</button></div>
+        </div>
+        
+        <div id="adminManageView" class="card">
+            <h2><i class="fas fa-users-cog"></i> 管理员账户管理</h2><p>添加新的管理员账户</p>
+            <div class="instructions"><h3><i class="fas fa-info-circle"></i> 使用说明</h3><ol><li>在此处添加新的管理员账户</li><li>管理员可以访问系统后台</li><li>请妥善保管管理员账户信息</li></ol></div>
+            <div class="form-group"><label for="newAdminUsername">管理员用户名</label><input type="text" id="newAdminUsername" placeholder="输入管理员用户名"></div>
+            <div class="form-group"><label for="newAdminPassword">密码</label><input type="password" id="newAdminPassword" placeholder="输入密码"></div>
+            <button id="addAdminBtn" class="btn-full btn-success"><i class="fas fa-user-plus"></i> 添加管理员</button>
+            <div class="table-container" style="margin-top: 2rem;"><h3>现有管理员</h3><table><thead><tr><th>用户名</th><th>操作</th></tr></thead><tbody id="adminList"></tbody></table></div>
+        </div>
+    </div>
+
+    <!-- 成功页面 -->
+    <div id="successView">
+        <div class="success-card">
+            <div class="student-info">
+                <h2>签到成功！</h2>
+                <div class="student-id" id="successRegId"></div>
+                
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">班号</div>
+                        <div id="successClassId"></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">报名序号</div>
+                        <div id="successStudentId"></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">姓名</div>
+                        <div id="successName"></div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">专业</div>
+                        <div id="successMajor"></div>
+                    </div>
+                </div>
+                
+                <div class="info-item" style="margin-top: 20px; text-align: center;">
+                    <div class="info-label">签到时间</div>
+                    <div id="successTime"></div>
+                </div>
+                
+                <div class="success-message">
+                    <i class="fas fa-check-circle"></i> 签到成功！欢迎返校！
+                </div>
+                
+                <button id="backToMainBtn" class="btn-full" style="margin-top: 20px;">
+                    <i class="fas fa-arrow-left"></i> 返回首页
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="modal-overlay">
+        <div class="modal"><h3 id="modalTitle">提示</h3><p id="modalMessage">这是一条提示信息。</p><div class="modal-buttons"><button id="modalConfirmBtn" class="btn-success">确定</button><button id="modalCancelBtn" class="btn-danger" style="display: none;">取消</button></div></div>
+    </div>
+
+    <div id="adminLoginModal" class="modal-overlay">
+        <div class="modal"><h3><i class="fas fa-user-shield"></i> 管理员登录</h3><p>请输入您的管理员凭据</p>
+            <div class="form-group"><label for="adminUsername">用户名</label><input type="text" id="adminUsername" placeholder="请输入用户名"></div>
+            <div class="form-group"><label for="adminPassword">密码</label><input type="password" id="adminPassword" placeholder="请输入密码"></div>
+            <div class="modal-buttons">
+                <button id="adminLoginCancelBtn" class="btn-secondary">取消</button>
+                <button id="adminLoginSubmitBtn" class="btn-success">
+                    <span class="btn-text">登录</span>
+                    <div class="loader-wrapper"><div class="loader"></div></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局状态变量
+        let students = JSON.parse(localStorage.getItem('students')) || [];
+        let attendanceRecords = JSON.parse(localStorage.getItem('attendanceRecords')) || [];
+        let excelData = [];
+        let admins = JSON.parse(localStorage.getItem('admins')) || [];
+
+        // 初始化默认管理员（如果不存在）
+        if (admins.length === 0) {
+            admins = [{ username: 'admin', password: '999999' }];
+            localStorage.setItem('admins', JSON.stringify(admins));
+        }
+
+        // 模态框操作对象
+        const modal = {
+            overlay: document.getElementById('modal'),
+            title: document.getElementById('modalTitle'),
+            message: document.getElementById('modalMessage'),
+            confirmBtn: document.getElementById('modalConfirmBtn'),
+            cancelBtn: document.getElementById('modalCancelBtn'),
+            confirmCallback: null,
+            
+            show: function(title, message, type = 'alert', callback = null) {
+                this.title.textContent = title;
+                this.message.innerHTML = message;
+                this.confirmCallback = callback;
+                
+                if (type === 'confirm') {
+                    this.confirmBtn.style.display = 'inline-flex';
+                    this.cancelBtn.style.display = 'inline-flex';
+                } else {
+                    this.confirmBtn.style.display = 'inline-flex';
+                    this.cancelBtn.style.display = 'none';
+                }
+                
+                this.overlay.classList.add('active');
+            },
+            
+            hide: function() {
+                this.overlay.classList.remove('active');
+            }
+        };
+
+        // 管理员登录模态框
+        const adminLoginModal = {
+            overlay: document.getElementById('adminLoginModal'),
+            show: function() {
+                this.overlay.classList.add('active');
+            },
+            hide: function() {
+                this.overlay.classList.remove('active');
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners(); // 统一设置所有事件监听
+            initView();
+            initTheme();
+            updateAdminList();
+        });
+        
+        // **统一的事件监听设置**
+        function setupEventListeners() {
+            // 学生视图
+            document.getElementById('verifyBtn').addEventListener('click', verifyStudent);
+            document.getElementById('adminLoginLink').addEventListener('click', () => adminLoginModal.show());
+            document.getElementById('backToMainBtn').addEventListener('click', backToMain);
+
+            // 模态框事件
+            modal.confirmBtn.addEventListener('click', function() {
+                modal.hide();
+                if (modal.confirmCallback) {
+                    modal.confirmCallback();
+                }
+            });
+            modal.cancelBtn.addEventListener('click', () => modal.hide());
+
+            // 管理员登录模态框
+            document.getElementById('adminLoginCancelBtn').addEventListener('click', () => adminLoginModal.hide());
+            document.getElementById('adminLoginSubmitBtn').addEventListener('click', handleAdminLogin);
+
+            // 管理员后台
+            document.querySelectorAll('.view-toggle button').forEach(btn => btn.addEventListener('click', handleViewSwitch));
+            document.getElementById('excelFile').addEventListener('change', handleFileSelect);
+            document.getElementById('parseBtn').addEventListener('click', parseExcelFile);
+            document.getElementById('saveDataBtn').addEventListener('click', saveStudentData);
+            document.getElementById('refreshBtn').addEventListener('click', () => updateAdminView());
+            document.getElementById('exportBtn').addEventListener('click', exportData);
+            document.getElementById('clearDataBtn').addEventListener('click', () => {
+                 modal.show('危险操作', '您确定要清空所有学生和签到数据吗？<br><strong>此操作不可恢复！</strong>', 'confirm', clearAllData);
+            });
+            document.getElementById('logoutBtn').addEventListener('click', logout);
+            document.getElementById('searchInput').addEventListener('input', (e) => updateAdminView(e.target.value.trim()));
+            document.getElementById('generateQrBtn').addEventListener('click', generateQRCode);
+            document.getElementById('downloadQrBtn').addEventListener('click', downloadQRCode);
+            document.getElementById('addAdminBtn').addEventListener('click', addAdmin);
+
+            // 文件上传拖拽功能
+            const dropZone = document.getElementById('dropZoneStudent');
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                if (e.dataTransfer.files.length) {
+                    document.getElementById('excelFile').files = e.dataTransfer.files;
+                    document.getElementById('parseBtn').disabled = false;
+                }
+            });
+
+            // 通用
+            document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+        }
+
+        // 返回主页面
+        function backToMain() {
+            document.getElementById('successView').style.display = 'none';
+            document.getElementById('mainContainer').style.display = 'block';
+        }
+
+        function initView() {
+            if (sessionStorage.getItem('isAdminAuthenticated') === 'true') {
+                showAdminInterface();
+            } else {
+                showStudentInterface();
+            }
+        }
+
+        function showStudentInterface() {
+            document.body.classList.remove('admin-view');
+            // 隐藏所有管理相关的视图，只显示学生签到视图
+            document.querySelectorAll('.view-toggle-wrapper, header, #dataView, #adminView, #qrcodeView, #adminManageView').forEach(el => el.style.display = 'none');
+            document.getElementById('studentView').style.display = 'block';
+        }
+
+        function showAdminInterface() {
+            document.body.classList.add('admin-view');
+            // 显示所有管理相关的视图
+            document.querySelectorAll('.view-toggle-wrapper, header').forEach(el => el.style.display = 'block');
+            setupViewSwitcher();
+            // 确保所有管理卡片都初始化为非活动状态
+            document.querySelectorAll('.card').forEach(card => card.classList.remove('active'));
+            // 默认显示数据页
+            document.getElementById('dataView').classList.add('active');
+            document.getElementById('dataViewBtn').classList.add('active');
+            setSliderPosition(document.getElementById('dataViewBtn'));
+            updateAdminView();
+        }
+
+        function handleAdminLogin() {
+            const username = document.getElementById('adminUsername').value.trim();
+            const password = document.getElementById('adminPassword').value;
+            const submitBtn = document.getElementById('adminLoginSubmitBtn');
+            const btnText = submitBtn.querySelector('.btn-text');
+            const loader = submitBtn.querySelector('.loader');
+
+            if (!username || !password) { modal.show('输入错误', '用户名和密码不能为空。'); return; }
+
+            btnText.style.display = 'none';
+            loader.style.display = 'block';
+            submitBtn.disabled = true;
+
+            setTimeout(() => { // 模拟网络延迟
+                // 检查管理员凭据
+                const admin = admins.find(a => a.username === username && a.password === password);
+                
+                if (admin) {
+                    sessionStorage.setItem('isAdminAuthenticated', 'true');
+                    adminLoginModal.hide();
+                    // 直接显示管理界面，无需等待用户点击确认
+                    showAdminInterface();
+                    modal.show('登录成功', '欢迎回来，管理员！');
+                } else {
+                    modal.show('登录失败', '用户名或密码错误。');
+                }
+                btnText.style.display = 'inline-block';
+                loader.style.display = 'none';
+                submitBtn.disabled = false;
+            }, 500);
+        }
+
+        function logout() {
+            sessionStorage.removeItem('isAdminAuthenticated');
+            window.location.reload();
+        }
+
+        function verifyStudent() {
+            const name = document.getElementById('name').value.trim();
+            const idCard = document.getElementById('idCard').value.trim();
+            
+            if (!name || !idCard) { 
+                modal.show('输入错误', '请输入您的姓名和身份证号'); 
+                return; 
+            }
+            
+            // 优化查询逻辑，移除可能的空格并进行不区分大小写的匹配
+            const normalizedName = name.replace(/\s+/g, '').toLowerCase();
+            const normalizedIdCard = idCard.replace(/\s+/g, '');
+            
+            // 查找匹配的学生
+            const student = students.find(s => 
+                s.name.replace(/\s+/g, '').toLowerCase() === normalizedName && 
+                s.idCard.replace(/\s+/g, '') === normalizedIdCard
+            );
+            
+            if (student) {
+                // 检查是否已签到
+                const existingRecord = attendanceRecords.find(record => record.studentId === student.studentId);
+                if (existingRecord) {
+                    modal.show('重复签到', '您已经签到过了，无需重复操作。'); 
+                    return;
+                }
+                
+                // 创建签到记录
+                const now = new Date();
+                const signInTime = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+                attendanceRecords.push({ 
+                    studentId: student.studentId, 
+                    name: student.name, 
+                    idCard: student.idCard,
+                    major: student.major, 
+                    classId: student.classId, 
+                    time: signInTime 
+                });
+                localStorage.setItem('attendanceRecords', JSON.stringify(attendanceRecords));
+                
+                // 显示学生信息
+                document.getElementById('successRegId').textContent = student.studentId;
+                document.getElementById('successStudentId').textContent = student.studentId;
+                document.getElementById('successClassId').textContent = student.classId || '未分配';
+                document.getElementById('successName').textContent = student.name;
+                document.getElementById('successMajor').textContent = student.major;
+                document.getElementById('successTime').textContent = signInTime;
+                
+                document.getElementById('mainContainer').style.display = 'none';
+                document.getElementById('successView').style.display = 'flex';
+            } else { 
+                // 提供更详细的错误信息，帮助排查问题
+                let message = '未找到匹配的学生信息，请检查：';
+                message += '<br>1. 姓名和身份证号是否正确';
+                message += '<br>2. 数据是否已正确导入系统';
+                message += '<br>3. 输入中是否包含多余的空格';
+                modal.show('验证失败', message); 
+            }
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                document.getElementById('parseBtn').disabled = false;
+            }
+        }
+
+        function parseExcelFile() {
+            const fileInput = document.getElementById('excelFile');
+            const file = fileInput.files[0];
+            const loader = document.getElementById('parserLoader');
+            
+            if (!file) {
+                modal.show('错误', '请先选择Excel文件');
+                return;
+            }
+            
+            loader.style.display = 'block';
+            document.getElementById('parseBtn').disabled = true;
+            
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // 获取第一个工作表
+                    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                    
+                    // 转换为JSON
+                    excelData = XLSX.utils.sheet_to_json(worksheet);
+                    
+                    if (excelData.length === 0) {
+                        modal.show('错误', 'Excel文件中没有找到数据');
+                        return;
+                    }
+                    
+                    // 验证Excel文件是否包含必要的列
+                    const firstRow = excelData[0];
+                    const requiredColumns = ['姓名', '身份证号', '报名号', '专业', '班号'];
+                    const missingColumns = requiredColumns.filter(col => !(col in firstRow));
+                    
+                    if (missingColumns.length > 0) {
+                        modal.show('格式错误', `Excel文件缺少必要的列：${missingColumns.join('、')}`);
+                        return;
+                    }
+                    
+                    // 显示数据预览
+                    showDataPreview(excelData);
+                    
+                    // 显示保存按钮
+                    document.getElementById('saveDataBtn').style.display = 'block';
+                } catch (err) {
+                    modal.show('解析错误', `文件解析失败: ${err.message}`);
+                } finally {
+                    loader.style.display = 'none';
+                    document.getElementById('parseBtn').disabled = false;
+                }
+            };
+            
+            reader.onerror = function() {
+                modal.show('错误', '读取文件时发生错误');
+                loader.style.display = 'none';
+                document.getElementById('parseBtn').disabled = false;
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        function showDataPreview(data) {
+            const previewBody = document.getElementById('previewBody');
+            previewBody.innerHTML = '';
+            
+            // 只显示前5行
+            const previewData = data.slice(0, 5);
+            
+            if (previewData.length === 0) {
+                previewBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">文件中无有效数据</td></tr>';
+                return;
+            }
+            
+            previewData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.姓名 || ''}</td>
+                    <td>${row.身份证号 || ''}</td>
+                    <td>${row.报名号 || ''}</td>
+                    <td>${row.专业 || ''}</td>
+                    <td>${row.班号 || ''}</td>
+                `;
+                previewBody.appendChild(tr);
+            });
+            
+            if (data.length > 5) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td colspan="5" style="text-align: center;">... 还有 ${data.length - 5} 行数据未显示</td>`;
+                previewBody.appendChild(tr);
+            }
+        }
+
+        function saveStudentData() {
+            if (excelData.length === 0) {
+                modal.show('提示', '没有数据可以保存');
+                return;
+            }
+            
+            // 处理学生数据，确保身份证号正确保存
+            students = excelData.map(item => ({ 
+                name: item.姓名 ? item.姓名.toString().trim() : '', 
+                idCard: item.身份证号 ? item.身份证号.toString().trim() : '', 
+                studentId: item.报名号 ? item.报名号.toString().trim() : '', 
+                major: item.专业 ? item.专业.toString().trim() : '', 
+                classId: item.班号 ? item.班号.toString().trim() : '' 
+            })).filter(s => s.name && s.idCard);
+            
+            localStorage.setItem('students', JSON.stringify(students));
+            modal.show('成功', `成功导入并保存了 ${students.length} 条学生数据。`);
+            updateAdminView();
+        }
+
+        function clearAllData() {
+            students = []; 
+            attendanceRecords = []; 
+            excelData = [];
+            localStorage.removeItem('students'); 
+            localStorage.removeItem('attendanceRecords');
+            document.getElementById('previewBody').innerHTML = '<tr><td colspan="5" style="text-align: center;">暂无数据</td></tr>';
+            document.getElementById('saveDataBtn').style.display = 'none';
+            updateAdminView();
+        }
+
+        // 设置视图切换器
+        function setupViewSwitcher() {
+            const buttons = document.querySelectorAll('.view-toggle button');
+            const slider = document.querySelector('.view-toggle .slider');
+            
+            // 设置初始滑块位置
+            const activeButton = document.querySelector('.view-toggle button.active');
+            if (activeButton) {
+                setSliderPosition(activeButton);
+            }
+            
+            // 为窗口大小变化添加监听，确保滑块位置正确
+            window.addEventListener('resize', () => {
+                const activeButton = document.querySelector('.view-toggle button.active');
+                if (activeButton) {
+                    setSliderPosition(activeButton);
+                }
+            });
+        }
+
+        // 设置滑块位置
+        function setSliderPosition(button) {
+            const slider = document.querySelector('.view-toggle .slider');
+            slider.style.width = `${button.offsetWidth}px`;
+            slider.style.left = `${button.offsetLeft}px`;
+        }
+
+        // 处理视图切换
+        function handleViewSwitch(e) {
+            const buttons = document.querySelectorAll('.view-toggle button');
+            const targetId = e.target.id;
+            
+            // 更新按钮状态
+            buttons.forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+            
+            // 移动滑块
+            setSliderPosition(e.target);
+            
+            // 隐藏所有卡片
+            document.querySelectorAll('.card').forEach(card => card.classList.remove('active'));
+            
+            // 显示对应的卡片
+            if (targetId === 'dataViewBtn') {
+                document.getElementById('dataView').classList.add('active');
+            } else if (targetId === 'adminViewBtn') {
+                document.getElementById('adminView').classList.add('active');
+                updateAdminView();
+            } else if (targetId === 'qrcodeViewBtn') {
+                document.getElementById('qrcodeView').classList.add('active');
+            } else if (targetId === 'adminManageBtn') {
+                document.getElementById('adminManageView').classList.add('active');
+                updateAdminList();
+            }
+        }
+
+        function updateAdminView(searchTerm = '') {
+            const totalStudentsEl = document.getElementById('totalStudents');
+            const presentStudentsEl = document.getElementById('presentStudents');
+            const absentStudentsEl = document.getElementById('absentStudents');
+            const attendanceRatePercentEl = document.getElementById('attendanceRatePercent');
+            const attendanceRateCircleEl = document.getElementById('attendanceRateCircle');
+            const attendanceListEl = document.getElementById('attendanceList');
+            
+            // 更新统计数据
+            const total = students.length;
+            const present = attendanceRecords.length;
+            const absent = total - present;
+            const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+            
+            totalStudentsEl.textContent = total;
+            presentStudentsEl.textContent = present;
+            absentStudentsEl.textContent = absent;
+            attendanceRatePercentEl.textContent = `${rate}%`;
+            attendanceRateCircleEl.style.strokeDashoffset = 100 - rate;
+            
+            // 更新签到列表
+            attendanceListEl.innerHTML = '';
+            
+            if (total === 0) {
+                attendanceListEl.innerHTML = '<tr><td colspan="7" style="text-align: center;">暂无学生数据，请先导入Excel文件</td></tr>';
+                return;
+            }
+            
+            // 过滤学生
+            let filteredStudents = students;
+            if (searchTerm) {
+                const term = searchTerm.toLowerCase();
+                filteredStudents = students.filter(student => 
+                    student.name.toLowerCase().includes(term) || 
+                    student.studentId.toLowerCase().includes(term) ||
+                    student.idCard.toLowerCase().includes(term)
+                );
+            }
+            
+            // 生成签到列表，包含身份证号
+            filteredStudents.forEach(student => {
+                const record = attendanceRecords.find(r => r.studentId === student.studentId);
+                const isPresent = !!record;
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${student.name}</td>
+                    <td>${student.idCard}</td>
+                    <td>${student.studentId}</td>
+                    <td>${student.major}</td>
+                    <td>${student.classId || '未分配'}</td>
+                    <td>${isPresent ? record.time : '-'}</td>
+                    <td><span class="status-badge ${isPresent ? 'status-present' : 'status-absent'}">${isPresent ? '已签到' : '未签到'}</span></td>
+                `;
+                attendanceListEl.appendChild(tr);
+            });
+        }
+
+        function exportData() {
+            if (students.length === 0) {
+                modal.show('导出失败', '没有学生数据可导出');
+                return;
+            }
+            
+            // 准备导出数据，包含身份证号
+            const exportData = students.map(student => {
+                const record = attendanceRecords.find(r => r.studentId === student.studentId);
+                return {
+                    '姓名': student.name,
+                    '身份证号': student.idCard,
+                    '报名号': student.studentId,
+                    '专业': student.major,
+                    '班号': student.classId || '未分配',
+                    '签到状态': record ? '已签到' : '未签到',
+                    '签到时间': record ? record.time : ''
+                };
+            });
+            
+            // 创建工作簿和工作表
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, '签到记录');
+            
+            // 生成文件名（包含当前日期）
+            const today = new Date();
+            const fileName = `新生签到记录_${today.getFullYear()}${(today.getMonth()+1).toString().padStart(2, '0')}${today.getDate().toString().padStart(2, '0')}.xlsx`;
+            
+            // 导出文件
+            XLSX.writeFile(workbook, fileName);
+        }
+
+        function generateQRCode() {
+            const url = document.getElementById('pageUrl').value.trim();
+            
+            if (!url) {
+                modal.show('输入错误', '请输入签到页面的URL地址');
+                return;
+            }
+            
+            // 简单验证URL格式
+            try {
+                new URL(url);
+            } catch (e) {
+                modal.show('输入错误', '请输入有效的URL地址（例如：https://example.com/checkin）');
+                return;
+            }
+            
+            // 生成二维码
+            const qrcodeContainer = document.getElementById('qrcode');
+            qrcodeContainer.innerHTML = '';
+            
+            QRCode.toCanvas(url, {
+                width: 256,
+                margin: 1,
+                color: {
+                    dark: '#333333',
+                    light: '#ffffff'
+                }
+            }, function (error, canvas) {
+                if (error) {
+                    modal.show('生成失败', `二维码生成失败: ${error.message}`);
+                    return;
+                }
+                qrcodeContainer.appendChild(canvas);
+                document.getElementById('qrcodeResult').style.display = 'block';
+            });
+        }
+
+        function downloadQRCode() {
+            const canvas = document.querySelector('#qrcode canvas');
+            if (!canvas) {
+                modal.show('下载失败', '请先生成二维码');
+                return;
+            }
+            
+            // 创建下载链接
+            const link = document.createElement('a');
+            link.download = '签到页面二维码.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function addAdmin() {
+            const username = document.getElementById('newAdminUsername').value.trim();
+            const password = document.getElementById('newAdminPassword').value;
+            
+            if (!username) {
+                modal.show('输入错误', '请输入管理员用户名');
+                return;
+            }
+            
+            if (!password) {
+                modal.show('输入错误', '请输入密码');
+                return;
+            }
+            
+            // 检查用户名是否已存在
+            if (admins.some(a => a.username === username)) {
+                modal.show('添加失败', '该用户名已存在');
+                return;
+            }
+            
+            // 添加新管理员
+            admins.push({ username, password });
+            localStorage.setItem('admins', JSON.stringify(admins));
+            
+            // 清空输入框
+            document.getElementById('newAdminUsername').value = '';
+            document.getElementById('newAdminPassword').value = '';
+            
+            // 更新管理员列表
+            updateAdminList();
+            modal.show('添加成功', `管理员 "${username}" 已添加成功`);
+        }
+
+        function updateAdminList() {
+            const adminListEl = document.getElementById('adminList');
+            adminListEl.innerHTML = '';
+            
+            if (admins.length === 0) {
+                adminListEl.innerHTML = '<tr><td colspan="2" style="text-align: center;">暂无管理员</td></tr>';
+                return;
+            }
+            
+            admins.forEach((admin, index) => {
+                const tr = document.createElement('tr');
+                // 保护默认管理员不被删除
+                const isDefaultAdmin = admin.username === 'admin' && admin.password === '999999';
+                
+                tr.innerHTML = `
+                    <td>${admin.username} ${isDefaultAdmin ? '<span style="color: var(--muted-text-color); font-size: 0.8rem;">(默认管理员)</span>' : ''}</td>
+                    <td>
+                        <button class="delete-admin-btn btn-danger" data-index="${index}" ${isDefaultAdmin ? 'disabled title="默认管理员不能删除"' : ''}>
+                            <i class="fas fa-trash"></i> 删除
+                        </button>
+                    </td>
+                `;
+                adminListEl.appendChild(tr);
+            });
+            
+            // 添加删除管理员事件
+            document.querySelectorAll('.delete-admin-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    const admin = admins[index];
+                    
+                    modal.show('确认删除', `您确定要删除管理员 "${admin.username}" 吗？`, 'confirm', () => {
+                        admins.splice(index, 1);
+                        localStorage.setItem('admins', JSON.stringify(admins));
+                        updateAdminList();
+                    });
+                });
+            });
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.body.setAttribute('data-theme', savedTheme);
+            
+            // 更新主题切换按钮图标
+            const themeIcon = document.querySelector('#themeToggleBtn i');
+            if (savedTheme === 'dark') {
+                themeIcon.classList.remove('fa-moon');
+                themeIcon.classList.add('fa-sun');
+            } else {
+                themeIcon.classList.remove('fa-sun');
+                themeIcon.classList.add('fa-moon');
+            }
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.body.getAttribute('data-theme') || 'light';
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            
+            document.body.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            
+            // 更新图标
+            const themeIcon = document.querySelector('#themeToggleBtn i');
+            if (newTheme === 'dark') {
+                themeIcon.classList.remove('fa-moon');
+                themeIcon.classList.add('fa-sun');
+            } else {
+                themeIcon.classList.remove('fa-sun');
+                themeIcon.classList.add('fa-moon');
+            }
+        }
+    </script>
+</body>
+</html>
